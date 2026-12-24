@@ -1,0 +1,192 @@
+/* Shared GMC Jira presentation layer for every frontend application.
+   - In the "base" cascade layer, so the utility classes on elements still win.
+   - Colours apply to the default light theme only; the dark and high-contrast
+     themes keep their own colours.
+   - The brand (accent) colours are not overridden; focus rings use the theme's
+     --brand-default. */
+@layer base {
+  [data-product="gmc-jira"] {
+    --gmc-jira-blue: #1868db;
+    --gmc-jira-blue-hover: #1558bc;
+    --gmc-jira-text: #172b4d;
+    --gmc-jira-muted: #44546f;
+    --gmc-jira-border: #dfe1e6;
+    --gmc-jira-canvas: #f4f5f7;
+    --gmc-jira-surface: #ffffff;
+    --gmc-jira-surface-muted: #fafbfc;
+    --gmc-jira-hover: #f1f2f4;
+    --gmc-jira-selected: #deebff;
+    --gmc-jira-radius: 4px;
+    --gmc-jira-radius-small: 3px;
+    --gmc-jira-space-unit: 4px;
+    --gmc-jira-shadow-overlay: 0 8px 24px rgb(9 30 66 / 16%);
+  }
+
+  [data-product="gmc-jira"][data-theme="light"] {
+    --bg-canvas: var(--gmc-jira-canvas);
+    --bg-surface-1: var(--gmc-jira-surface);
+    --bg-surface-2: var(--gmc-jira-surface-muted);
+    --bg-surface-3: #f7f8f9;
+    --bg-layer-1: #f4f5f7;
+    --bg-layer-1-hover: #ebecf0;
+    --bg-layer-1-active: #dfe1e6;
+    --bg-layer-1-selected: var(--gmc-jira-selected);
+    --bg-layer-2: #fafbfc;
+    --bg-layer-2-hover: #f1f2f4;
+    --bg-layer-2-active: #ebecf0;
+    --bg-layer-2-selected: var(--gmc-jira-selected);
+    --bg-layer-3: #ffffff;
+    --bg-layer-3-hover: #f7f8f9;
+    --bg-layer-transparent-hover: #f4f5f7;
+    --bg-layer-transparent-active: var(--gmc-jira-selected);
+    --bg-layer-transparent-selected: var(--gmc-jira-selected);
+    --border-subtle: var(--gmc-jira-border);
+    --border-subtle-1: #c1c7d0;
+    --border-strong: #b3bac5;
+    --txt-primary: var(--gmc-jira-text);
+    --txt-secondary: var(--gmc-jira-muted);
+    --txt-tertiary: #626f86;
+    --txt-placeholder: #8590a2;
+  }
+
+  [data-product="gmc-jira"] body {
+    font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+    font-size: 14px;
+    line-height: 1.45;
+  }
+
+  [data-product="gmc-jira"][data-theme="light"] body {
+    color: var(--gmc-jira-text);
+    background: var(--gmc-jira-canvas);
+  }
+
+  [data-product="gmc-jira"] :where(h1, h2, h3, h4, h5, h6) {
+    letter-spacing: -0.015em;
+  }
+
+  [data-product="gmc-jira"][data-theme="light"] :where(h1, h2, h3, h4, h5, h6) {
+    color: var(--gmc-jira-text);
+  }
+
+  [data-product="gmc-jira"] :where(input:not([type="checkbox"]):not([type="radio"]), textarea, select) {
+    border-radius: var(--gmc-jira-radius);
+  }
+
+  [data-product="gmc-jira"][data-theme="light"]
+    :where(input:not([type="checkbox"]):not([type="radio"]), textarea, select) {
+    background-color: #ffffff;
+    border-color: #c1c7d0;
+    color: var(--gmc-jira-text);
+  }
+
+  [data-product="gmc-jira"] :where(button, [role="button"]) {
+    border-radius: var(--gmc-jira-radius);
+  }
+
+  [data-product="gmc-jira"] :where(input:not([type="checkbox"]):not([type="radio"]), textarea, select):focus {
+    border-color: var(--brand-default);
+    box-shadow: 0 0 0 1px var(--brand-default);
+  }
+
+  [data-product="gmc-jira"] :where(button, input, textarea, select, a) {
+    accent-color: var(--brand-default);
+  }
+
+
+  [data-product="gmc-jira"] :where([role="dialog"], [role="menu"], [role="listbox"], [data-radix-popper-content-wrapper] > *) {
+    border-radius: var(--gmc-jira-radius);
+    box-shadow: var(--gmc-jira-shadow-overlay);
+  }
+
+  [data-product="gmc-jira"][data-theme="light"]
+    :where([role="dialog"], [role="menu"], [role="listbox"], [data-radix-popper-content-wrapper] > *) {
+    border-color: var(--gmc-jira-border);
+  }
+
+  [data-product="gmc-jira"][data-theme="light"] :where([role="dialog"], [role="menu"], [role="listbox"]) {
+    background-color: #ffffff;
+  }
+
+  [data-product="gmc-jira"][data-theme="light"] :where(table) {
+    border-color: var(--gmc-jira-border);
+  }
+
+  [data-product="gmc-jira"] :where(table thead th) {
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  [data-product="gmc-jira"][data-theme="light"] :where(table thead th) {
+    color: var(--gmc-jira-muted);
+  }
+
+  [data-product="gmc-jira"][data-theme="light"] :where(table tbody tr:hover td) {
+    background-color: #f7f8f9;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    [data-product="gmc-jira"] *,
+    [data-product="gmc-jira"] *::before,
+    [data-product="gmc-jira"] *::after {
+      scroll-behavior: auto !important;
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+
+  /* Shared application shell and navigation surfaces (light theme). */
+  [data-product="gmc-jira"][data-theme="light"] .jira-top-navigation {
+    min-height: 56px;
+    background: #ffffff;
+    border-bottom: 1px solid var(--gmc-jira-border);
+    color: var(--gmc-jira-text);
+  }
+
+  [data-product="gmc-jira"][data-theme="light"] .jira-main-workspace {
+    background: var(--gmc-jira-canvas);
+  }
+
+  [data-product="gmc-jira"][data-theme="light"] .jira-app-rail {
+    background: #f7f8f9;
+    border-right: 1px solid var(--gmc-jira-border);
+  }
+
+  [data-product="gmc-jira"][data-theme="light"] .jira-sidebar-content {
+    background: #f7f8f9;
+    border-right: 1px solid var(--gmc-jira-border);
+  }
+
+  [data-product="gmc-jira"][data-theme="light"] .jira-sidebar-content > div:first-child {
+    background: #f7f8f9;
+    border-color: var(--gmc-jira-border);
+  }
+
+  [data-product="gmc-jira"][data-theme="light"] .jira-page-header {
+    background: #ffffff;
+    color: var(--gmc-jira-text);
+  }
+
+  [data-product="gmc-jira"][data-theme="light"] .jira-app-header-row {
+    background: #ffffff;
+    border-color: var(--gmc-jira-border);
+  }
+
+  [data-product="gmc-jira"] :where(button, [role="button"], a) {
+    transition-property: background-color, border-color, color, box-shadow;
+    transition-duration: 120ms;
+    transition-timing-function: ease-out;
+  }
+
+  [data-product="gmc-jira"] :where(button:disabled, [role="button"][aria-disabled="true"]) {
+    cursor: not-allowed;
+  }
+}
+
+/* Keyboard focus ring: outside the layers on purpose, so it also shows on
+   controls whose utility classes remove the browser outline. */
+[data-product="gmc-jira"] :where(button, input, textarea, select):focus-visible,
+[data-product="gmc-jira"] a:focus-visible {
+  outline: 2px solid var(--brand-default);
+  outline-offset: 2px;
+}

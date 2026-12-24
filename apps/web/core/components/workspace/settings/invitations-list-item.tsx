@@ -1,0 +1,280 @@
+/**
+ * Copyright (c) 2023-present Plane Software, Inc. and contributors
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * See the LICENSE file for details.
+ */
+
+import { useState } from "react";
+import { observer } from "mobx-react";
+import { useParams } from "next/navigation";
+import useSWR from "swr";
+// plane imports
+import { ROLE, EUserPermissions, EUserPermissionsLevel } from "@plane/constants";
+import { useTranslation } from "@plane/i18n";
+import { LinkIcon, TrashIcon, ChevronDownIcon } from "@plane/propel/icons";
+import { TOAST_TYPE, setToast } from "@plane/propel/toast";
+import type { IRole } from "@plane/types";
+import type { TContextMenuItem } from "@plane/ui";
+import { CustomSelect, CustomMenu } from "@plane/ui";
+import { cn, copyTextToClipboard } from "@plane/utils";
+// components
+import { ConfirmWorkspaceMemberRemove } from "@/components/workspace/confirm-workspace-member-remove";
+// hooks
+import { useMember } from "@/hooks/store/use-member";
+import { useUserPermissions } from "@/hooks/store/user";
+// services
+import { WorkspaceService } from "@/services/workspace.service";
+
+const workspaceService = new WorkspaceService();
+
+const LEGACY_ROLE_KEYS: Record<number, string> = {
+  20: "admin",
+  15: "member",
+  12: "developer",
+  11: "qa",
+  2: "viewer",
+  5: "guest",
+};
+
+type Props = {
+  invitationId: string;
+};
+
+export const WorkspaceInvitationsListItem = observer(function WorkspaceInvitationsListItem(props: Props) {
+  const { invitationId } = props;
+  // router
+  const { workspaceSlug } = useParams();
+  // states
+  const [removeMemberModal, setRemoveMemberModal] = useState(false);
+  // plane hooks
+  const { t } = useTranslation();
+  // store hooks
+  const { allowPermissions, workspaceInfoBySlug } = useUserPermissions();
+  const {
+    workspace: {
+      updateMemberInvitation,
+      deleteMemberInvitation,
+      resendMemberInvitation,
+      getWorkspaceInvitationDetails,
+    },
+  } = useMember();
+  const { data: roles } = useSWR<IRole[]>(
+    workspaceSlug ? `WORKSPACE_ROLES_${workspaceSlug.toString()}` : null,
+    workspaceSlug ? () => workspaceService.fetchWorkspaceRoles(workspaceSlug.toString()) : null
+  );
+  // derived values
+  const invitationDetails = getWorkspaceInvitationDetails(invitationId);
+  if (!invitationDetails) return null;
+  const currentWorkspaceMemberInfo = workspaceInfoBySlug(workspaceSlug.toString());
+  const currentWorkspaceRole = currentWorkspaceMemberInfo?.role;
+  const invitedRoleKey =
+    invitationDetails.role_key ?? LEGACY_ROLE_KEYS[Number(invitationDetails.role)] ?? "guest";
+  const invitedRole = roles?.find((role) => role.key === invitedRoleKey);
+  // is the current logged in user admin
+  const isAdmin = allowPermissions([EUserPermissions.ADMIN], EUserPermissionsLevel.WORKSPACE);
+  // Only workspace admins may invite or change invited roles.
+  const hasRoleChangeAccess = isAdmin;
+
+  const handleResendInvitation = async () => {
+    try {
+      if (!workspaceSlug || !invitationDetails) return;
+      await resendMemberInvitation(workspaceSlug.toString(), invitationDetails.id);
+      setToast({
+        type: TOAST_TYPE.SUCCESS,
+        title: "Success!",
+        message: "Invitation resent successfully.",
+      });
+    } catch (err: unknown) {
+      const error = err as { error?: string };
+      setToast({
+        type: TOAST_TYPE.ERROR,
+        title: "Error!",
+        message: error?.error || "Something went wrong. Please try again.",
+      });
+    }
+  };
+
+  const handleRemoveInvitation = async () => {
+    try {
+      if (!workspaceSlug || !invitationDetails) return;
+
+      await deleteMemberInvitation(workspaceSlug.toString(), invitationDetails.id);
+      setToast({
+        type: TOAST_TYPE.SUCCESS,
+        title: "Success!",
+        message: "Invitation removed successfully.",
+      });
+    } catch (err: unknown) {
+      const error = err as { error?: string };
+      setToast({
+        type: TOAST_TYPE.ERROR,
+        title: "Error!",
+        message: error?.error || "Something went wrong. Please try again.",
+      });
+    }
+  };
+
+  if (!invitationDetails || !currentWorkspaceMemberInfo) return null;
+
+  const handleCopyText = async () => {
+    try {
+      const inviteLink = new URL(invitationDetails.invite_link, window.location.origin).href;
+      await copyTextToClipboard(inviteLink);
+      setToast({
+        type: TOAST_TYPE.SUCCESS,
+        title: t("common.link_copied"),
+        message: t("entity.link_copied_to_clipboard", { entity: t("common.invite") }),
+      });
+    } catch (error) {
+      console.error("Error generating invite link:", error);
+    }
+  };
+
+  const MENU_ITEMS: TContextMenuItem[] = [
+    {
+      key: "copy-link",
+      action: () => void handleCopyText(),
+      title: t("common.actions.copy_link"),
+      icon: LinkIcon,
+      shouldRender: !!invitationDetails.invite_link,
+    },
+    {
+      key: "resend",
+      action: () => void handleResendInvitation(),
+      title: "Resend invitation",
+      icon: LinkIcon,
+      shouldRender: isAdmin,
+    },
+    {
+      key: "remove",
+      action: () => {
+        setRemoveMemberModal(true);
+      },
+      title: t("common.remove"),
+      icon: TrashIcon,
+      shouldRender: isAdmin,
+      className: "text-danger-primary",
+      iconClassName: "text-danger-primary",
+    },
+  ];
+
+  return (
+    <>
+      <ConfirmWorkspaceMemberRemove
+        isOpen={removeMemberModal}
+        onClose={() => setRemoveMemberModal(false)}
+        userDetails={{
+          id: invitationDetails.id,
+          display_name: `${invitationDetails.email}`,
+        }}
+        onSubmit={handleRemoveInvitation}
+      />
+      <div className="group flex h-full w-full items-center justify-between px-3 py-4 hover:bg-layer-transparent-hover">
+        <div className="flex items-center gap-x-4 gap-y-2">
+          <span className="relative flex h-10 w-10 items-center justify-center rounded-sm bg-layer-3 p-4 text-tertiary capitalize">
+            {(invitationDetails.email ?? "?")[0]}
+          </span>
+          <div>
+            <h4 className="cursor-default text-body-xs-regular">{invitationDetails.email}</h4>
+          </div>
+        </div>
+        <div className="flex items-center gap-2 text-11">
+          <div className="flex items-center justify-center rounded-sm bg-label-yellow-bg-strong/20 px-2.5 py-1 text-center text-caption-sm-medium text-label-yellow-text">
+            <p>{t("common.pending")}</p>
+          </div>
+          <CustomSelect
+            customButton={
+              <div className="item-center flex gap-1 rounded-sm px-2 py-0.5">
+                <span
+                  title={invitedRole?.description}
+                  className={`flex items-center rounded-sm text-caption-sm-medium ${
+                    hasRoleChangeAccess ? "" : "text-placeholder"
+                  }`}
+                >
+                  {invitedRole?.name ?? ROLE[Number(invitationDetails.role) as keyof typeof ROLE] ?? invitedRoleKey}
+                </span>
+                {hasRoleChangeAccess && (
+                  <span className="grid place-items-center">
+                    <ChevronDownIcon className="h-3 w-3" />
+                  </span>
+                )}
+              </div>
+            }
+            value={invitedRoleKey}
+            onChange={(value: string) => {
+              if (!workspaceSlug || !value) return;
+
+              updateMemberInvitation(workspaceSlug.toString(), invitationDetails.id, {
+                role_key: value,
+              }).catch((err: unknown) => {
+                const error = err as { error?: string };
+                setToast({
+                  type: TOAST_TYPE.ERROR,
+                  title: "Error!",
+                  message: error?.error || "An error occurred while updating member role. Please try again.",
+                });
+              });
+            }}
+            disabled={!hasRoleChangeAccess}
+            placement="bottom-end"
+          >
+            {(roles ?? []).map((role) => {
+              if (
+                currentWorkspaceRole &&
+                Number(currentWorkspaceRole) !== 20 &&
+                Number(currentWorkspaceRole) < role.legacy_id
+              )
+                return null;
+
+              return (
+                <CustomSelect.Option key={role.key} value={role.key}>
+                  <span title={role.description}>
+                    <span className="block">{role.name}</span>
+                    {role.description && <span className="block text-tertiary">{role.description}</span>}
+                  </span>
+                </CustomSelect.Option>
+              );
+            })}
+          </CustomSelect>
+          {isAdmin && (
+            <CustomMenu ellipsis placement="bottom-end" closeOnSelect>
+              {MENU_ITEMS.map((item) => {
+                if (item.shouldRender === false) return null;
+                return (
+                  <CustomMenu.MenuItem
+                    key={item.key}
+                    onClick={() => {
+                      item.action();
+                    }}
+                    className={cn(
+                      "flex items-center gap-2",
+                      {
+                        "text-placeholder": item.disabled,
+                      },
+                      item.className
+                    )}
+                    disabled={item.disabled}
+                  >
+                    {item.icon && <item.icon className={cn("h-3 w-3", item.iconClassName)} />}
+                    <div>
+                      <h5>{item.title}</h5>
+                      {item.description && (
+                        <p
+                          className={cn("whitespace-pre-line text-tertiary", {
+                            "text-placeholder": item.disabled,
+                          })}
+                        >
+                          {item.description}
+                        </p>
+                      )}
+                    </div>
+                  </CustomMenu.MenuItem>
+                );
+              })}
+            </CustomMenu>
+          )}
+        </div>
+      </div>
+    </>
+  );
+});

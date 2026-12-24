@@ -1,0 +1,61 @@
+/* Web application shell and the issue table. Same rules as the shared
+   layer: "base" cascade layer; colours for the default light theme only. */
+@layer base {
+  [data-product="gmc-jira"][data-theme="light"] .jira-app-shell {
+    background: var(--gmc-jira-surface);
+  }
+
+  [data-product="gmc-jira"][data-theme="light"] .jira-sidebar-content {
+    background: #f7f8f9;
+    border-right: 1px solid var(--gmc-jira-border);
+  }
+
+  [data-product="gmc-jira"][data-theme="light"] .jira-sidebar-content > div:first-child {
+    border-color: var(--gmc-jira-border);
+  }
+
+  [data-product="gmc-jira"][data-theme="light"] .jira-page-header {
+    background: var(--gmc-jira-surface);
+  }
+
+  [data-product="gmc-jira"] .jira-issue-table {
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 13px;
+  }
+
+  [data-product="gmc-jira"][data-theme="light"] .jira-issue-table {
+    color: var(--gmc-jira-text);
+  }
+
+  [data-product="gmc-jira"] .jira-issue-table thead th {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+  }
+
+  [data-product="gmc-jira"][data-theme="light"] .jira-issue-table thead th {
+    background: #f7f8f9;
+    border-bottom: 1px solid var(--gmc-jira-border);
+    color: var(--gmc-jira-muted);
+  }
+
+  [data-product="gmc-jira"][data-theme="light"] .jira-issue-table tbody td {
+    border-bottom: 1px solid #ebecf0;
+  }
+
+  [data-product="gmc-jira"][data-theme="light"] .jira-issue-table tbody tr:hover td {
+    background: #f7f8f9;
+  }
+
+  [data-product="gmc-jira"] .jira-issue-table tbody tr {
+    height: 40px;
+  }
+
+  @media (max-width: 767px) {
+    [data-product="gmc-jira"] .jira-issue-table {
+      min-width: max-content;
+    }
+  }
+}

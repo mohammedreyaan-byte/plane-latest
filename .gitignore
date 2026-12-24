@@ -1,0 +1,172 @@
+node_modules
+.next
+.yarn
+
+### NextJS ###
+# Dependencies
+/node_modules
+/.pnp
+.pnp.js
+
+# Testing
+/coverage
+**/playwright-report/
+**/test-results/
+**/blob-report/
+/load-tests/results/
+
+# Next.js
+/.next/
+/out/
+
+# Production
+dist/
+out/
+build/
+.react-router/
+
+# Misc
+.DS_Store
+*.pem
+.history
+tsconfig.tsbuildinfo
+
+# Debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.pnpm-debug.log*
+
+# Local env files
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+**/.env.*
+!/.env.example
+!**/.env.example
+
+# Vercel
+.vercel
+
+# Turborepo
+.turbo
+
+## Django ##
+venv
+.venv
+*.pyc
+staticfiles
+static-assets/
+mediafiles
+.env
+.DS_Store
+logs/
+htmlcov/
+.coverage
+
+node_modules/
+assets/dist/
+npm-debug.log
+yarn-error.log
+pnpm-debug.log
+
+# Editor directories and files
+.idea
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+package-lock.json
+.vscode
+
+# Sentry
+.sentryclirc
+
+# lock files
+package-lock.json
+
+
+
+.secrets
+tmp/
+
+## packages
+dist
+.temp/
+deploy/selfhost/plane-app/
+
+## Storybook
+*storybook.log
+output.css
+
+dev-editor
+# Redis
+*.rdb
+*.rdb.gz
+
+storybook-static
+
+CLAUDE.md
+
+build/
+.react-router/
+
+build/
+.react-router/
+temp/
+scripts/*
+!scripts/backup/
+!scripts/pln026/
+!scripts/go-live/
+!packages/i18n/scripts/
+
+# i18n auto-generated types (regenerated on every build)
+packages/i18n/src/types/keys.generated.ts
+
+# Local security notes (not for version control)
+/security/
+
+# Local browser and test data
+/.playwright-mcp/
+/prompts/
+/e2e-*.png
+
+# Local patches (export only, not for version control)
+/patches/
+
+# Local AI-agent implementation handoff (kept outside company submissions)
+/IMPLEMENTATION_STATUS.md
+/docker-compose.demo.override.yml
+
+# Requirement uploads and local review artifacts (not product source)
+/PROJECT_SUMMARY_*.md
+*.log
+.pytest_cache/
+__pycache__/
+
+
+
+#Unnecessary Files
+/check_rows.py
+/check_rows.txt
+/extracted_Horilla_HRMS.txt
+/extracted_Installation_.txt
+/extracted_Plane_CE.txt
+/extracted_Plane_CE_Baseline.txt
+/extracted_Plane_CE_Test_Data.txt
+/fix_excel.py
+/fix_excel_v2.py
+/gmc-plane-ce-changes 25112026.patch
+/read_excel.py
+/update_excel.py
+/verify_baseline.txt
+/verify_excel.py
+/verify_final.py
+/verify_final.txt
+/verify_pln.txt
+/verify_pln13.py
+/verify_pln13.txt
+/verify_pln_final.txt

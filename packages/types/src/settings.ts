@@ -1,0 +1,53 @@
+/**
+ * Copyright (c) 2023-present Plane Software, Inc. and contributors
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * See the LICENSE file for details.
+ */
+
+// local imports
+import type { EUserProjectRoles } from ".";
+import type { EUserWorkspaceRoles } from "./workspace";
+
+export type TProfileSettingsTabs = "general" | "preferences" | "notifications" | "security";
+
+export type TWorkspaceSettingsTabs =
+  | "general"
+  | "members"
+  | "work-item-types"
+  | "work-item-templates"
+  | "export"
+  | "webhooks"
+  | "integrations"
+  | "slack";
+export type TWorkspaceSettingsItem = {
+  key: TWorkspaceSettingsTabs;
+  i18n_label: string;
+  href: string;
+  access: EUserWorkspaceRoles[];
+  highlight: (pathname: string, baseUrl: string) => boolean;
+};
+
+export type TProjectSettingsTabs =
+  | "general"
+  | "members"
+  | "features_cycles"
+  | "features_modules"
+  | "features_views"
+  | "features_pages"
+  | "features_intake"
+  | "states"
+  | "labels"
+  | "estimates"
+  | "work_item_types"
+  | "work_item_templates"
+  | "workflows"
+  | "automations"
+  | "import"
+  | "initiatives";
+export type TProjectSettingsItem = {
+  key: TProjectSettingsTabs;
+  i18n_label: string;
+  href: string;
+  access: EUserProjectRoles[];
+  highlight: (pathname: string, baseUrl: string) => boolean;
+};
