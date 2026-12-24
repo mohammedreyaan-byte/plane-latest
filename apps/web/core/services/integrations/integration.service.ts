@@ -31,6 +31,36 @@ export class IntegrationService extends APIService {
       });
   }
 
+  async getTokenAppIntegrationsList(): Promise<IAppIntegration[]> {
+    return this.get(`/api/integrations/token/`)
+      .then((response) => response?.data)
+      .catch((error) => {
+        throw error?.response?.data;
+      });
+  }
+
+  async getTokenWorkspaceIntegrationsList(workspaceSlug: string): Promise<IWorkspaceIntegration[]> {
+    return this.get(`/api/workspaces/${workspaceSlug}/token-integrations/`)
+      .then((response) => response?.data)
+      .catch((error) => {
+        throw error?.response?.data;
+      });
+  }
+
+  async connectTokenWorkspaceIntegration(
+    workspaceSlug: string,
+    provider: string,
+    accessToken: string
+  ): Promise<IWorkspaceIntegration> {
+    return this.post(`/api/workspaces/${workspaceSlug}/token-integrations/${provider}/`, {
+      access_token: accessToken,
+    })
+      .then((response) => response?.data)
+      .catch((error) => {
+        throw error?.response?.data;
+      });
+  }
+
   async deleteWorkspaceIntegration(workspaceSlug: string, integrationId: string): Promise<any> {
     return this.delete(`/api/workspaces/${workspaceSlug}/workspace-integrations/${integrationId}/provider/`)
       .then((res) => res?.data)

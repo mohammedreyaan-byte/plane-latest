@@ -308,6 +308,18 @@ from .gmc_features import (
     WorkspaceIntegrationDetailEndpoint,
     WorkspaceIntegrationListEndpoint,
 )
+from .integration import (
+    GithubIssuePullRequestsEndpoint,
+    GithubProjectPullRequestsEndpoint,
+    GithubRepositoriesEndpoint,
+    GithubRepositorySyncEndpoint,
+    GitlabProjectSyncEndpoint,
+    GitlabRepositoriesEndpoint,
+    TokenAppIntegrationListEndpoint,
+    TokenWorkspaceIntegrationConnectEndpoint,
+    TokenWorkspaceIntegrationDeleteEndpoint,
+    TokenWorkspaceIntegrationListEndpoint,
+)
 from .work_item_templates import (
     ProjectWorkItemTemplateDetailEndpoint,
     ProjectWorkItemTemplateEndpoint,

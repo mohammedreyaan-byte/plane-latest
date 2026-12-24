@@ -12,6 +12,7 @@ import type {
   TProjectAnalyticsCount,
   TProjectAnalyticsCountParams,
   TProjectIssuesSearchParams,
+  TGithubPullRequestsResponse,
 } from "@plane/types";
 // helpers
 // plane web types
@@ -154,6 +155,77 @@ export class ProjectService extends APIService {
     return this.get(
       `/api/workspaces/${workspaceSlug}/projects/${projectId}/workspace-integrations/${integrationId}/github-repository-sync/`
     )
+      .then((response) => response?.data)
+      .catch((error) => {
+        throw error?.response?.data;
+      });
+  }
+
+  _repositorySyncPath(
+    workspaceSlug: string,
+    projectId: string,
+    integrationId: string,
+    provider: "github" | "gitlab"
+  ): string {
+    const suffix = provider === "gitlab" ? "gitlab-project-sync" : "github-repository-sync";
+    return `/api/workspaces/${workspaceSlug}/projects/${projectId}/workspace-integrations/${integrationId}/${suffix}/`;
+  }
+
+  async getProjectRepositorySync(
+    workspaceSlug: string,
+    projectId: string,
+    integrationId: string,
+    provider: "github" | "gitlab"
+  ): Promise<any> {
+    return this.get(this._repositorySyncPath(workspaceSlug, projectId, integrationId, provider))
+      .then((response) => response?.data)
+      .catch((error) => {
+        throw error?.response?.data;
+      });
+  }
+
+  async syncProjectRepository(
+    workspaceSlug: string,
+    projectId: string,
+    integrationId: string,
+    provider: "github" | "gitlab",
+    data: { name: string; owner: string; repository_id: number; url: string }
+  ): Promise<any> {
+    return this.post(this._repositorySyncPath(workspaceSlug, projectId, integrationId, provider), data)
+      .then((response) => response?.data)
+      .catch((error) => {
+        throw error?.response?.data;
+      });
+  }
+
+  async deleteProjectRepositorySync(
+    workspaceSlug: string,
+    projectId: string,
+    integrationId: string,
+    provider: "github" | "gitlab",
+    syncId: string
+  ): Promise<any> {
+    return this.delete(this._repositorySyncPath(workspaceSlug, projectId, integrationId, provider) + `${syncId}/`)
+      .then((response) => response?.data)
+      .catch((error) => {
+        throw error?.response?.data;
+      });
+  }
+
+  async getProjectPullRequests(workspaceSlug: string, projectId: string): Promise<TGithubPullRequestsResponse> {
+    return this.get(`/api/workspaces/${workspaceSlug}/projects/${projectId}/github-pull-requests/`)
+      .then((response) => response?.data)
+      .catch((error) => {
+        throw error?.response?.data;
+      });
+  }
+
+  async getIssuePullRequests(
+    workspaceSlug: string,
+    projectId: string,
+    issueId: string
+  ): Promise<TGithubPullRequestsResponse> {
+    return this.get(`/api/workspaces/${workspaceSlug}/projects/${projectId}/issues/${issueId}/github-pull-requests/`)
       .then((response) => response?.data)
       .catch((error) => {
         throw error?.response?.data;

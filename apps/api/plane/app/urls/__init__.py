@@ -10,6 +10,7 @@ from .estimate import urlpatterns as estimate_urls
 from .external import urlpatterns as external_urls
 from .gmc_features import urlpatterns as gmc_feature_urls
 from .intake import urlpatterns as intake_urls
+from .integration import urlpatterns as integration_urls
 from .issue import urlpatterns as issue_urls
 from .issue_type import urlpatterns as issue_type_urls
 from .workflow import urlpatterns as workflow_urls
@@ -38,6 +39,7 @@ urlpatterns = [
     *gmc_feature_urls,
     *work_item_template_urls,
     *intake_urls,
+    *integration_urls,
     *issue_urls,
     *issue_type_urls,
     *workflow_urls,

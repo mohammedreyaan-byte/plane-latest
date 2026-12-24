@@ -22,21 +22,33 @@ type Props = {
   label: string | React.ReactNode;
   onChange: (repo: any) => void;
   characterLimit?: number;
+  provider?: "github" | "gitlab";
+  workspaceSlug?: string;
 };
 
 const projectService = new ProjectService();
 
 export function SelectRepository(props: Props) {
-  const { integration, value, label, onChange, characterLimit = 25 } = props;
+  const {
+    integration,
+    value,
+    label,
+    onChange,
+    characterLimit = 25,
+    provider = "github",
+    workspaceSlug: slugProp,
+  } = props;
   // router
-  const { workspaceSlug } = useParams();
+  const params = useParams();
+  const workspaceSlug = slugProp ?? params.workspaceSlug?.toString();
+  const repositoryEndpoint = provider === "gitlab" ? "gitlab-repositories" : "github-repositories";
 
   const getKey = (pageIndex: number) => {
     if (!workspaceSlug || !integration) return;
 
     return `${process.env.VITE_API_BASE_URL}/api/workspaces/${workspaceSlug}/workspace-integrations/${
       integration.id
-    }/github-repositories/?page=${++pageIndex}`;
+    }/${repositoryEndpoint}/?page=${++pageIndex}`;
   };
 
   const fetchGithubRepos = async (url: string) => {
@@ -47,7 +59,7 @@ export function SelectRepository(props: Props) {
 
   const { data: paginatedData, size, setSize, isValidating } = useSWRInfinite(getKey, fetchGithubRepos);
 
-  let userRepositories = (paginatedData ?? []).map((data) => data.repositories).flat();
+  let userRepositories = (paginatedData ?? []).flatMap((data) => data.repositories);
   userRepositories = userRepositories.filter((data) => data?.id);
 
   const totalCount = paginatedData && paginatedData.length > 0 ? paginatedData[0].total_count : 0;
@@ -66,9 +78,9 @@ export function SelectRepository(props: Props) {
       value={value}
       options={options}
       onChange={(val: string) => {
-        const repo = userRepositories.find((repo) => repo.id === val);
+        const repo = userRepositories.find((item) => String(item.id) === String(val) || item.full_name === val);
 
-        onChange(repo);
+        if (repo) onChange(repo);
       }}
       label={label}
       footerOption={

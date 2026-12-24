@@ -35,6 +35,7 @@ from .integration import (
     GithubIssueSync,
     GithubRepository,
     GithubRepositorySync,
+    GitlabProjectSync,
     Integration,
     SlackProjectSync,
     WorkspaceIntegration,

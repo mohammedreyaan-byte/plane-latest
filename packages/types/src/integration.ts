@@ -39,6 +39,43 @@ export interface IWorkspaceIntegration {
   workspace: string;
 }
 
+// GitHub pull requests
+export interface TGithubLinkedWorkItem {
+  id: string;
+  identifier: string;
+  title: string;
+  url: string;
+}
+
+export interface TGithubPullRequest {
+  number: number;
+  title: string;
+  state: "open" | "closed" | "merged" | "unknown";
+  draft: boolean;
+  author: string;
+  url: string;
+  source_branch: string;
+  target_branch: string;
+  created_at: string | null;
+  updated_at: string | null;
+  merged_at: string | null;
+  linked_work_items: TGithubLinkedWorkItem[];
+}
+
+export interface TGithubRepositorySummary {
+  id: number;
+  owner: string;
+  name: string;
+  full_name: string;
+  url: string | null;
+}
+
+export interface TGithubPullRequestsResponse {
+  repository: TGithubRepositorySummary;
+  pull_requests: TGithubPullRequest[];
+  has_more: boolean;
+}
+
 // slack integration
 export interface ISlackIntegration {
   id: string;
