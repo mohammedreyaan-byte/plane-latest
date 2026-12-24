@@ -298,3 +298,18 @@
 - `commit-list.txt` has all 23 commits on both branches. `latest-work.zip` is valid (no bad files, 6386 entries, has `package.json` and `apps/`, no `node_modules`). `full-history.bundle` verifies as a complete history.
 - Difference from the PDF: files are in a separate subfolder `plane-test-git-export` in the parent folder, not directly in the parent folder. This was the user's request. All file names and commands match the PDF.
 - Committed this log section and made the three files again so they match the clean repository.
+
+## 21. Verified and fixed `localhost:6789/god-mode` sign-in redirect
+
+### What was found
+- The running stack on port `6789` (`plane-pr16` at `C:\Users\DELL\work\plane-ce-pr16\plane-ce-project`) had `ADMIN_BASE_URL="http://localhost:3001"`, `APP_BASE_URL="http://localhost:3000"`, `SPACE_BASE_URL="http://localhost:3002"`, `LIVE_BASE_URL="http://localhost:3100"`, `WEB_URL="http://localhost:8000"`, and `CORS_ALLOWED_ORIGINS` without `http://localhost:6789` in `apps/api/.env`.
+- As a result, `POST /api/instances/admins/sign-in/` redirected to `http://localhost:3001/god-mode/...` instead of `http://localhost:6789/god-mode/...`.
+- The earlier agent's change in `C:\Users\DELL\work\plane-ce-pr16\plane-ce-project\apps\admin\components\workspace\list-item.tsx` only affected workspace links and did not fix the API redirect URLs.
+
+### Changes made
+- Updated `C:\Users\DELL\work\plane-ce-pr16\plane-ce-project\apps\api\.env`: set `WEB_URL`, `ADMIN_BASE_URL`, `SPACE_BASE_URL`, `APP_BASE_URL`, and `LIVE_BASE_URL` to `http://localhost:6789`, and added `http://localhost:6789` to `CORS_ALLOWED_ORIGINS`.
+- Recreated `api`, `bgworker`, and `beatworker` containers in `plane-pr16`.
+
+### Verification
+- Verified `GET http://localhost:6789/api/instances/` returns `admin_base_url`, `space_base_url`, and `app_base_url` as `http://localhost:6789`.
+- Verified `POST http://localhost:6789/api/instances/admins/sign-in/` returns `302` with `Location` pointing to `http://localhost:6789/god-mode/...`.
