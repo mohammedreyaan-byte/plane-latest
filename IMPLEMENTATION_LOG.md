@@ -373,3 +373,31 @@
 - API validation via the signed-in browser session: non-string/empty/overlong question and text, overlong or non-string instructions, bad project ID, other workspace, bad .docx content and bad extension all returned 400, 403 or 404 with clear errors.
 - Unauthenticated requests to both AI endpoints returned 401. `/api/instances/` still exposes only `has_llm_configured` and `is_ai_ask_enabled`, not the key.
 - After cleanup: `/` and `/api/instances/` return 200; API log had 0 error lines in the last 15 minutes; issue count is back to 507.
+
+## 23. AI security review, GitHub PR flow end-to-end test, and PR widget fix
+
+### AI security review (code review plus the live checks in section 22)
+
+- Good: all AI endpoints require a signed-in user. Ask checks workspace and project membership and reads only issues the user can see. The source list is filtered on the server. Prompts tell the model to treat work item text and questions as data and to refuse prompt-injection and secret requests. The model has no tools and no write actions. The LLM key is encrypted and never sent back to the browser. AI answers and drafts render as plain text, so HTML does not run. DOCX upload has size, type, and zip/XML safety limits. Ask has a rolling 24h daily question limit.
+- Gaps: Text and DOCX draft endpoints have no rate limit or usage cap (cost abuse risk). The legacy `/api/workspaces/<slug>/ai-assistant/` endpoints (description editor and page AI menu) have no input length limit or rate limit. Model answers can sometimes misstate counts (seen live: "3 completed" while 1 was completed). Issue text and questions go to the third-party LLM provider. The Ask limit is a rolling 24h window but the message says "today".
+- Live checks: an injection question did not reveal the prompt or key and did not delete data. An XSS payload did not run. An invalid DOCX showed an error. API validation returned 400, 403, or 404. Unauthenticated requests returned 401.
+
+### GitHub PR flow end to end
+
+- Created branch `test/moham-1-pr-e2e` with a test file and opened PR #2 "MOHAM-1: Verify GitHub pull request flow end to end" on `mohammedreyaan-byte/Plane-new-repo`.
+- Browser: project Integrations page shows GitHub connected as `mohammedreyaan-byte`, the repository selector lists the account repos, `mohammedreyaan-byte/Plane-new-repo` is linked, and PR #1 and PR #2 are listed with MOHAM-1.
+- Unlinked the repo in the browser: DELETE returned 204, the PR list disappeared, and the selector showed "Select repository". Relinked it in the browser: POST returned 201 and both PRs came back. The link applies only to this project.
+- Work item `/mohammed-reyaan/browse/MOHAM-1`: exactly one "Pull requests" section (header "Pull requests 2") with links to PR #2 and PR #1. No second "Linked PRs & commits" section.
+
+### Fix made
+
+- `apps/web/core/components/issues/issue-detail-widgets/github-pull-requests/root.tsx` and `gitlab-merge-requests/root.tsx`: before fetching PR/MR data, check that the provider integration is connected (`token-integrations`) and the project has a linked repo (`github-repository-sync`). If not, skip the request and render nothing.
+- Reason: the GitLab MR widget fetched `/gitlab-merge-requests/` even when GitLab was not connected, which gave a 404 in the browser network log. The same would happen for GitHub when no repo is linked.
+- Rebuilt `plane-pr16-web:latest` and recreated the `web` container. Web typecheck (`bun run check:types`) passed.
+
+### Verification after fix
+
+- Fresh bundle in the browser: the work item network log shows `token-integrations/` 200, `github-repository-sync/` 200, and `github-pull-requests/` 200. No GitLab MR request and no PR-related 404 or console error.
+- The only remaining 404 is `.../intake-state/`, a pre-existing request from the project layout and unrelated to PRs.
+- The work item page and the issues list peek still show one "Pull requests 2" section with both PRs. The project Integrations page still lists both PRs.
+- GitLab live flow was not tested because no GitLab account is connected. Test PR #2 and branch `test/moham-1-pr-e2e` are still open in GitHub for review.
