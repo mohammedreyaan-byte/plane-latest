@@ -76,6 +76,10 @@ export interface TGithubPullRequestsResponse {
   has_more: boolean;
 }
 
+// GitLab merge requests use the same response shape as GitHub pull requests
+export type TGitlabMergeRequest = TGithubPullRequest;
+export type TGitlabMergeRequestsResponse = TGithubPullRequestsResponse;
+
 // slack integration
 export interface ISlackIntegration {
   id: string;

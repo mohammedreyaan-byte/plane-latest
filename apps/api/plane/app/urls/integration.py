@@ -9,6 +9,8 @@ from plane.app.views.integration import (
     GithubProjectPullRequestsEndpoint,
     GithubRepositoriesEndpoint,
     GithubRepositorySyncEndpoint,
+    GitlabIssueMergeRequestsEndpoint,
+    GitlabProjectMergeRequestsEndpoint,
     GitlabProjectSyncEndpoint,
     GitlabRepositoriesEndpoint,
     TokenAppIntegrationListEndpoint,
@@ -76,5 +78,15 @@ urlpatterns = [
         "workspaces/<str:slug>/projects/<uuid:project_id>/issues/<uuid:issue_id>/github-pull-requests/",
         GithubIssuePullRequestsEndpoint.as_view(),
         name="github-issue-pull-requests",
+    ),
+    path(
+        "workspaces/<str:slug>/projects/<uuid:project_id>/gitlab-merge-requests/",
+        GitlabProjectMergeRequestsEndpoint.as_view(),
+        name="gitlab-project-merge-requests",
+    ),
+    path(
+        "workspaces/<str:slug>/projects/<uuid:project_id>/issues/<uuid:issue_id>/gitlab-merge-requests/",
+        GitlabIssueMergeRequestsEndpoint.as_view(),
+        name="gitlab-issue-merge-requests",
     ),
 ]

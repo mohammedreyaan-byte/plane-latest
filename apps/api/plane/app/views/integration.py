@@ -53,6 +53,7 @@ PAGE_MAX = 10000
 PR_PAGE_SIZE = 30
 PR_CACHE_SECONDS = 120
 PR_BODY_MATCH_CHARS = 2000
+GITLAB_TS_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$")
 CONTROL_CHARS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 MAX_LINKED_PRS_PER_ITEM = 20
 
@@ -419,6 +420,105 @@ def _get_gitlab_project(token, project_id):
     return _normalize_gitlab_project(_response_json(response, "GitLab"))
 
 
+def _safe_gitlab_timestamp(value):
+    if not isinstance(value, str) or not GITLAB_TS_RE.fullmatch(value):
+        return None
+    return value
+
+
+def _gitlab_web_url(url):
+    if not isinstance(url, str) or len(url) > 500:
+        raise ProviderError("GitLab returned merge request data with an unexpected format. Try again.")
+    base = urlsplit(_gitlab_base_url())
+    parts = urlsplit(url)
+    if (
+        parts.scheme not in ("http", "https")
+        or parts.scheme != base.scheme
+        or parts.username
+        or parts.password
+        or parts.query
+        or parts.fragment
+        or parts.netloc.lower() != base.netloc.lower()
+    ):
+        raise ProviderError("GitLab returned merge request data with an unexpected format. Try again.")
+    return url
+
+
+def _normalize_gitlab_merge_request(data):
+    if not isinstance(data, dict):
+        raise ProviderError("GitLab returned an unreadable merge request list. Try again.")
+    iid = data.get("iid")
+    title = _clean_text(data.get("title"), 300)
+    if isinstance(iid, bool) or not isinstance(iid, int) or iid <= 0 or not title:
+        raise ProviderError("GitLab returned merge request data with an unexpected format. Try again.")
+    author_data = data.get("author") if isinstance(data.get("author"), dict) else {}
+    author = _clean_text(author_data.get("username"), 100) or "unknown"
+    url = _gitlab_web_url(data.get("web_url"))
+    raw_state = data.get("state") if isinstance(data.get("state"), str) else ""
+    state = {"opened": "open", "merged": "merged", "closed": "closed"}.get(raw_state, "unknown")
+    merged_at = _safe_gitlab_timestamp(data.get("merged_at"))
+    if merged_at:
+        state = "merged"
+    source_branch = _clean_text(data.get("source_branch"), 200)
+    target_branch = _clean_text(data.get("target_branch"), 200)
+    description = _clean_text(data.get("description"), PR_BODY_MATCH_CHARS)
+    return {
+        "number": iid,
+        "title": title,
+        "state": state,
+        "draft": bool(data.get("draft") or data.get("work_in_progress")),
+        "author": author,
+        "url": url,
+        "source_branch": source_branch,
+        "target_branch": target_branch,
+        "created_at": _safe_gitlab_timestamp(data.get("created_at")),
+        "updated_at": _safe_gitlab_timestamp(data.get("updated_at")),
+        "merged_at": merged_at,
+        "_match_text": f"{title}\n{description}\n{source_branch}".lower(),
+    }
+
+
+def _list_gitlab_merge_requests(token, project_id, page):
+    if isinstance(project_id, bool) or not isinstance(project_id, int) or project_id <= 0:
+        raise ProviderError("The linked GitLab project is not valid. Link it again.", status.HTTP_400_BAD_REQUEST)
+    base = _gitlab_base_url()
+    response = _provider_response(
+        f"{base}/api/v4/projects/{project_id}/merge_requests",
+        _gitlab_headers(token),
+        "GitLab",
+        params={
+            "state": "all",
+            "scope": "all",
+            "order_by": "updated_at",
+            "sort": "desc",
+            "per_page": PR_PAGE_SIZE,
+            "page": page,
+        },
+    )
+    data = _response_json(response, "GitLab")
+    if not isinstance(data, list):
+        raise ProviderError("GitLab returned an unreadable merge request list. Try again.")
+    return [_normalize_gitlab_merge_request(item) for item in data[:PR_PAGE_SIZE]]
+
+
+def _workspace_gitlab_merge_requests(workspace_integration, sync, page):
+    """Recent GitLab merge requests for one linked project, cached briefly."""
+    cache_key = f"gitlab-mrs:{workspace_integration.id}:{sync.gitlab_project_id}:{page}"
+    try:
+        cached = cache.get(cache_key)
+    except Exception:
+        cached = None
+    if isinstance(cached, list):
+        return [dict(item) for item in cached if isinstance(item, dict)]
+    token = _get_token(workspace_integration, "GitLab")
+    items = _list_gitlab_merge_requests(token, sync.gitlab_project_id, page)
+    try:
+        cache.set(cache_key, items, PR_CACHE_SECONDS)
+    except Exception:
+        pass
+    return items
+
+
 def _integration_defaults(provider):
     if provider == "github":
         return {
@@ -741,10 +841,13 @@ class GitlabProjectSyncEndpoint(BaseAPIView):
             )
         data = request.data if isinstance(request.data, dict) else {}
         requested_id = data.get("repository_id")
-        try:
-            requested_id = int(requested_id)
-        except (TypeError, ValueError):
+        if isinstance(requested_id, bool):
             requested_id = None
+        else:
+            try:
+                requested_id = int(requested_id)
+            except (TypeError, ValueError):
+                requested_id = None
         if requested_id is None or requested_id <= 0:
             return Response({"error": "Choose a valid GitLab project."}, status=status.HTTP_400_BAD_REQUEST)
         try:
@@ -851,11 +954,13 @@ class GithubProjectPullRequestsEndpoint(BaseAPIView):
 class GithubIssuePullRequestsEndpoint(BaseAPIView):
     """GitHub pull requests whose title, body or branch names one work item."""
 
-    @allow_permission([ROLE.ADMIN, ROLE.MEMBER])
+    @allow_permission([ROLE.ADMIN, ROLE.MEMBER], level="WORKSPACE")
     def get(self, request, slug, project_id, issue_id):
         project = _get_project(slug, project_id)
         if project is None:
             return Response({"error": "Project not found."}, status=status.HTTP_404_NOT_FOUND)
+        if not _can_use_project(request, slug, project_id):
+            return Response({"error": "You don't have the required permissions."}, status=status.HTTP_403_FORBIDDEN)
         issue = Issue.issue_objects.filter(
             id=issue_id, project=project, workspace__slug=slug
         ).only("id", "name", "sequence_id", "project_id").first()
@@ -876,25 +981,87 @@ class GithubIssuePullRequestsEndpoint(BaseAPIView):
             )
         except ProviderError as provider_error:
             return Response({"error": provider_error.message}, status=provider_error.status_code)
-        identifier = (project.identifier or "").strip()
-        pattern = (
-            re.compile(
-                r"(?<![a-z0-9])" + re.escape(identifier.lower()) + rf"-{issue.sequence_id}(?![0-9])"
-            )
-            if identifier
-            else None
-        )
-        matching = [
-            item
-            for item in pull_requests
-            if pattern is not None and pattern.search(item.get("_match_text", ""))
-        ]
+        matching = _issue_matching_pull_requests(project, issue, pull_requests)
         payload = _pull_request_payload(project, slug, matching)
         return Response(
             {
                 "repository": _repository_summary(sync.repository),
                 "pull_requests": payload,
                 "has_more": len(pull_requests) == PR_PAGE_SIZE,
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+class GitlabProjectMergeRequestsEndpoint(BaseAPIView):
+    """Recent GitLab merge requests for the project linked to a project."""
+
+    @allow_permission([ROLE.ADMIN, ROLE.MEMBER], level="WORKSPACE")
+    def get(self, request, slug, project_id):
+        project = _get_project(slug, project_id)
+        if project is None:
+            return Response({"error": "Project not found."}, status=status.HTTP_404_NOT_FOUND)
+        if not _can_use_project(request, slug, project_id):
+            return Response({"error": "You don't have the required permissions."}, status=status.HTTP_403_FORBIDDEN)
+        sync = _project_gitlab_sync(project)
+        if sync is None:
+            return Response(
+                {"error": "Link a GitLab project to this project first."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        page, error = _parse_page(request.query_params.get("page"))
+        if error:
+            return Response({"error": error}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            merge_requests = _workspace_gitlab_merge_requests(sync.workspace_integration, sync, page)
+        except ProviderError as provider_error:
+            return Response({"error": provider_error.message}, status=provider_error.status_code)
+        payload = _pull_request_payload(project, slug, merge_requests)
+        return Response(
+            {
+                "repository": _gitlab_repository_summary(sync),
+                "pull_requests": payload,
+                "has_more": len(merge_requests) == PR_PAGE_SIZE,
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+class GitlabIssueMergeRequestsEndpoint(BaseAPIView):
+    """GitLab merge requests whose title, description or branches name one work item."""
+
+    @allow_permission([ROLE.ADMIN, ROLE.MEMBER], level="WORKSPACE")
+    def get(self, request, slug, project_id, issue_id):
+        project = _get_project(slug, project_id)
+        if project is None:
+            return Response({"error": "Project not found."}, status=status.HTTP_404_NOT_FOUND)
+        if not _can_use_project(request, slug, project_id):
+            return Response({"error": "You don't have the required permissions."}, status=status.HTTP_403_FORBIDDEN)
+        issue = Issue.issue_objects.filter(
+            id=issue_id, project=project, workspace__slug=slug
+        ).only("id", "name", "sequence_id", "project_id").first()
+        if issue is None:
+            return Response({"error": "Work item not found."}, status=status.HTTP_404_NOT_FOUND)
+        sync = _project_gitlab_sync(project)
+        if sync is None:
+            return Response(
+                {"error": "Link a GitLab project to this project first."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        page, error = _parse_page(request.query_params.get("page"))
+        if error:
+            return Response({"error": error}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            merge_requests = _workspace_gitlab_merge_requests(sync.workspace_integration, sync, page)
+        except ProviderError as provider_error:
+            return Response({"error": provider_error.message}, status=provider_error.status_code)
+        matching = _issue_matching_pull_requests(project, issue, merge_requests)
+        payload = _pull_request_payload(project, slug, matching)
+        return Response(
+            {
+                "repository": _gitlab_repository_summary(sync),
+                "pull_requests": payload,
+                "has_more": len(merge_requests) == PR_PAGE_SIZE,
             },
             status=status.HTTP_200_OK,
         )
@@ -974,6 +1141,25 @@ def _project_repository_sync(project):
     )
 
 
+def _project_gitlab_sync(project):
+    return (
+        GitlabProjectSync.objects.filter(project=project)
+        .select_related("workspace_integration", "workspace_integration__integration")
+        .order_by("created_at")
+        .first()
+    )
+
+
+def _issue_matching_pull_requests(project, issue, pull_requests):
+    identifier = (project.identifier or "").strip()
+    if not identifier:
+        return []
+    pattern = re.compile(
+        r"(?<![a-z0-9])" + re.escape(identifier.lower()) + rf"-{issue.sequence_id}(?![0-9])"
+    )
+    return [item for item in pull_requests if pattern.search(item.get("_match_text", ""))]
+
+
 def _pull_request_payload(project, workspace_slug, pull_requests):
     """Attach work items whose short code appears in a pull request title,
     body, or source branch. Only work items in the same project can match."""
@@ -1023,6 +1209,16 @@ def _repository_summary(repository):
         "name": repository.name,
         "full_name": f"{repository.owner}/{repository.name}",
         "url": repository.url,
+    }
+
+
+def _gitlab_repository_summary(sync):
+    return {
+        "id": sync.gitlab_project_id,
+        "owner": sync.owner,
+        "name": sync.name,
+        "full_name": sync.path_with_namespace,
+        "url": sync.url,
     }
 
 

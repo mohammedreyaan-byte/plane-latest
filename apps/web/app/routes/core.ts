@@ -415,6 +415,11 @@ export const coreRoutes: RouteConfigEntry[] = [
               ":workspaceSlug/settings/projects/:projectId/initiatives",
               "./(all)/[workspaceSlug]/(settings)/settings/projects/[projectId]/initiatives/page.tsx"
             ),
+            // Project Integrations
+            route(
+              ":workspaceSlug/settings/projects/:projectId/integrations",
+              "./(all)/[workspaceSlug]/(settings)/settings/projects/[projectId]/integrations/page.tsx"
+            ),
           ]),
         ]),
       ]),

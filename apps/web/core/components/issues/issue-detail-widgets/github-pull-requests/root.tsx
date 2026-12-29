@@ -8,7 +8,7 @@ import { useState } from "react";
 import useSWR from "swr";
 import type { TGithubPullRequestsResponse } from "@plane/types";
 import { Collapsible } from "@plane/ui";
-import { GithubPullRequestList } from "@/components/integration/github/pull-request-list";
+import { PullRequestList } from "@/components/integration/github/pull-request-list";
 import { ProjectService } from "@/services/project";
 
 const projectService = new ProjectService();
@@ -44,7 +44,7 @@ export function IssueGithubPullRequests({ workspaceSlug, projectId, issueId }: P
       }
     >
       <div className="pb-3">
-        <GithubPullRequestList workspaceSlug={workspaceSlug} projectId={projectId} issueId={issueId} preloaded={data} />
+        <PullRequestList workspaceSlug={workspaceSlug} projectId={projectId} issueId={issueId} preloaded={data} />
       </div>
     </Collapsible>
   );

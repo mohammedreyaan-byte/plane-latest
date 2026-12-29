@@ -14,6 +14,7 @@ import { useTimeLineRelationOptions } from "@/components/relations";
 // local imports
 import { AttachmentsCollapsible } from "./attachments";
 import { IssueGithubPullRequests } from "./github-pull-requests";
+import { IssueGitlabMergeRequests } from "./gitlab-merge-requests";
 import { LinksCollapsible } from "./links";
 import { RelationsCollapsible } from "./relations";
 import { SubIssuesCollapsible } from "./sub-issues";
@@ -80,6 +81,7 @@ export const IssueDetailWidgetCollapsibles = observer(function IssueDetailWidget
         />
       )}
       <IssueGithubPullRequests workspaceSlug={workspaceSlug} projectId={projectId} issueId={issueId} />
+      <IssueGitlabMergeRequests workspaceSlug={workspaceSlug} projectId={projectId} issueId={issueId} />
       {shouldRenderAttachments && (
         <AttachmentsCollapsible
           workspaceSlug={workspaceSlug}

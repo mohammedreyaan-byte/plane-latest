@@ -16,10 +16,6 @@ export class IntegrationPage {
     await this.page.goto("/settings/profile/api-tokens");
   }
 
-  async expectGitLinkedReference(identifier: string): Promise<void> {
-    await expect(this.page.getByTestId("git-linked-reference").getByText(identifier, { exact: false })).toBeVisible();
-  }
-
   async expectGitEvent(identifier: string): Promise<void> {
     await expect(this.page.getByTestId("git-webhook-event").getByText(identifier, { exact: false })).toBeVisible();
   }

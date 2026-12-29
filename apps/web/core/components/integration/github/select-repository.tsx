@@ -57,7 +57,7 @@ export function SelectRepository(props: Props) {
     return data;
   };
 
-  const { data: paginatedData, size, setSize, isValidating } = useSWRInfinite(getKey, fetchGithubRepos);
+  const { data: paginatedData, size, setSize, isValidating, error } = useSWRInfinite(getKey, fetchGithubRepos);
 
   let userRepositories = (paginatedData ?? []).flatMap((data) => data.repositories);
   userRepositories = userRepositories.filter((data) => data?.id);
@@ -71,7 +71,15 @@ export function SelectRepository(props: Props) {
       content: <p>{truncateText(repo.full_name, characterLimit)}</p>,
     })) ?? [];
 
-  if (userRepositories.length < 1) return null;
+  if (userRepositories.length < 1) {
+    if (isValidating) return <span className="text-11 text-tertiary">Loading repositories...</span>;
+    const errorMessage = (error as { error?: string } | undefined)?.error;
+    return (
+      <span className="text-11 text-tertiary">
+        {errorMessage || "No repositories found. Check the token permissions."}
+      </span>
+    );
+  }
 
   return (
     <CustomSearchSelect

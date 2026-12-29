@@ -43,7 +43,8 @@ export type TProjectSettingsTabs =
   | "workflows"
   | "automations"
   | "import"
-  | "initiatives";
+  | "initiatives"
+  | "integrations";
 export type TProjectSettingsItem = {
   key: TProjectSettingsTabs;
   i18n_label: string;

@@ -5,8 +5,6 @@
  */
 
 import { observer } from "mobx-react";
-import Link from "next/link";
-import { ExternalLink } from "lucide-react";
 import useSWR from "swr";
 // plane imports
 import { APP_INTEGRATIONS, EUserPermissions, EUserPermissionsLevel } from "@plane/constants";
@@ -15,7 +13,6 @@ import { useTranslation } from "@plane/i18n";
 import { NotAuthorizedView } from "@/components/auth-screens/not-authorized-view";
 import { PageHead } from "@/components/core/page-title";
 import { SingleIntegrationCard } from "@/components/integration/single-integration-card";
-import { WorkspaceGitIntegrations } from "@/components/integration/workspace-git-integrations";
 import { SettingsContentWrapper } from "@/components/settings/content-wrapper";
 import { SettingsHeading } from "@/components/settings/heading";
 // hooks
@@ -60,15 +57,6 @@ function WorkspaceIntegrationsPage({ params }: Route.ComponentProps) {
           title={t("workspace_settings.settings.integrations.heading")}
           description={t("workspace_settings.settings.integrations.description")}
         />
-        <div className="mb-4 flex justify-end">
-          <Link
-            href={`/${workspaceSlug}/settings/integrations/slack/`}
-            className="inline-flex items-center gap-1.5 text-12 text-accent-primary hover:underline"
-          >
-            Configure Slack notifications <ExternalLink className="size-3.5" aria-hidden="true" />
-          </Link>
-        </div>
-        <WorkspaceGitIntegrations workspaceSlug={workspaceSlug} />
         {!!tokenAppIntegrations?.length && (
           <div className="mt-8" aria-label="Token-based Git integrations">
             <h3 className="mb-3 text-14 font-medium text-primary">Connect with a personal access token</h3>

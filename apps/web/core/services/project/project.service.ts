@@ -13,6 +13,7 @@ import type {
   TProjectAnalyticsCountParams,
   TProjectIssuesSearchParams,
   TGithubPullRequestsResponse,
+  TGitlabMergeRequestsResponse,
 } from "@plane/types";
 // helpers
 // plane web types
@@ -226,6 +227,26 @@ export class ProjectService extends APIService {
     issueId: string
   ): Promise<TGithubPullRequestsResponse> {
     return this.get(`/api/workspaces/${workspaceSlug}/projects/${projectId}/issues/${issueId}/github-pull-requests/`)
+      .then((response) => response?.data)
+      .catch((error) => {
+        throw error?.response?.data;
+      });
+  }
+
+  async getProjectMergeRequests(workspaceSlug: string, projectId: string): Promise<TGitlabMergeRequestsResponse> {
+    return this.get(`/api/workspaces/${workspaceSlug}/projects/${projectId}/gitlab-merge-requests/`)
+      .then((response) => response?.data)
+      .catch((error) => {
+        throw error?.response?.data;
+      });
+  }
+
+  async getIssueMergeRequests(
+    workspaceSlug: string,
+    projectId: string,
+    issueId: string
+  ): Promise<TGitlabMergeRequestsResponse> {
+    return this.get(`/api/workspaces/${workspaceSlug}/projects/${projectId}/issues/${issueId}/gitlab-merge-requests/`)
       .then((response) => response?.data)
       .catch((error) => {
         throw error?.response?.data;

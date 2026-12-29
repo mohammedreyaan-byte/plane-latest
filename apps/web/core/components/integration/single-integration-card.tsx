@@ -19,7 +19,6 @@ import GithubLogo from "@/app/assets/services/github.png?url";
 import GitlabLogo from "@/app/assets/logos/gitlab-logo.svg?url";
 import SlackLogo from "@/app/assets/services/slack.png?url";
 import { WORKSPACE_INTEGRATIONS } from "@plane/constants";
-import { ProjectRepositoryList } from "@/components/integration/project-repository-list";
 import { useInstance } from "@/hooks/store/use-instance";
 import { useUserPermissions } from "@/hooks/store/user";
 import useIntegrationPopup from "@/hooks/use-integration-popup";
@@ -34,12 +33,12 @@ type Props = {
 const integrationDetails: { [key: string]: any } = {
   github: {
     logo: GithubLogo,
-    installed: "GitHub is connected. Choose a repository for each project below.",
+    installed: "GitHub is connected. Open a project, go to Settings and choose Integrations to link a repository.",
     notInstalled: "Connect a GitHub account with read access to list repositories and link them to projects.",
   },
   gitlab: {
     logo: GitlabLogo,
-    installed: "GitLab is connected. Choose a project for each project below.",
+    installed: "GitLab is connected. Open a project, go to Settings and choose Integrations to link a repository.",
     notInstalled: "Connect a GitLab account with read access to list projects and link them to projects.",
   },
   slack: {
@@ -288,13 +287,10 @@ export const SingleIntegrationCard = observer(function SingleIntegrationCard({
         </form>
       )}
 
-      {isInstalled && isRepositoryProvider && (
-        <div className="border-t border-subtle px-4 py-4">
-          <ProjectRepositoryList
-            workspaceSlug={workspaceSlug}
-            integration={isInstalled}
-            provider={integration.provider as "github" | "gitlab"}
-          />
+      {isInstalled && isRepositoryProvider && workspaceSlug && (
+        <div className="border-t border-subtle px-4 py-4 text-12 text-secondary">
+          Repository selection is per project. Open a project, go to Settings and choose Integrations to link its
+          repository.
         </div>
       )}
     </div>

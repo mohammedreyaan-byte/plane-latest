@@ -28,6 +28,7 @@ type Props = {
   workspaceSlug: string;
   projectId: string;
   issueId?: string;
+  provider?: "github" | "gitlab";
   limit?: number;
   quiet?: boolean;
   preloaded?: TGithubPullRequestsResponse;
@@ -78,28 +79,51 @@ function PullRequestRow({ pullRequest }: { pullRequest: TGithubPullRequest }) {
   );
 }
 
-export function GithubPullRequestList({ workspaceSlug, projectId, issueId, limit, quiet = false, preloaded }: Props) {
+export function PullRequestList({
+  workspaceSlug,
+  projectId,
+  issueId,
+  provider = "github",
+  limit,
+  quiet = false,
+  preloaded,
+}: Props) {
+  const isGitlab = provider === "gitlab";
   const shouldFetch = !preloaded && Boolean(workspaceSlug && projectId);
   const key = shouldFetch
     ? issueId
-      ? `GITHUB_ISSUE_PR_${workspaceSlug}_${projectId}_${issueId}`
-      : `GITHUB_PROJECT_PR_${workspaceSlug}_${projectId}`
+      ? `${isGitlab ? "GITLAB_ISSUE_MR" : "GITHUB_ISSUE_PR"}_${workspaceSlug}_${projectId}_${issueId}`
+      : `${isGitlab ? "GITLAB_PROJECT_MR" : "GITHUB_PROJECT_PR"}_${workspaceSlug}_${projectId}`
     : null;
 
   const { data, error, isLoading } = useSWR<TGithubPullRequestsResponse>(
     key,
     () =>
-      issueId
-        ? projectService.getIssuePullRequests(workspaceSlug, projectId, issueId)
-        : projectService.getProjectPullRequests(workspaceSlug, projectId),
+      isGitlab
+        ? issueId
+          ? projectService.getIssueMergeRequests(workspaceSlug, projectId, issueId)
+          : projectService.getProjectMergeRequests(workspaceSlug, projectId)
+        : issueId
+          ? projectService.getIssuePullRequests(workspaceSlug, projectId, issueId)
+          : projectService.getProjectPullRequests(workspaceSlug, projectId),
     { revalidateOnFocus: false }
   );
 
   const response = preloaded ?? data;
+  const errorMessage =
+    error && typeof error === "object" && "error" in error && typeof error.error === "string" ? error.error : null;
 
   if (!response) {
-    if (quiet || !isLoading) return null;
-    return <div className="text-11 text-tertiary">Loading pull requests...</div>;
+    if (quiet) return null;
+    if (isLoading) {
+      return (
+        <div className="text-11 text-tertiary">
+          {isGitlab ? "Loading merge requests..." : "Loading pull requests..."}
+        </div>
+      );
+    }
+    if (errorMessage) return <div className="text-11 text-danger-secondary">{errorMessage}</div>;
+    return null;
   }
 
   const allPullRequests = response.pull_requests ?? [];
@@ -109,9 +133,8 @@ export function GithubPullRequestList({ workspaceSlug, projectId, issueId, limit
     if (quiet) return null;
     return (
       <div className="text-11 text-tertiary">
-        {error && typeof error === "object" && "error" in error && typeof error.error === "string"
-          ? error.error
-          : "No pull requests found for this repository."}
+        {errorMessage ||
+          (isGitlab ? "No merge requests found for this project." : "No pull requests found for this repository.")}
       </div>
     );
   }
@@ -123,7 +146,8 @@ export function GithubPullRequestList({ workspaceSlug, projectId, issueId, limit
       ))}
       {allPullRequests.length > pullRequests.length && (
         <p className="text-10 text-tertiary">
-          Showing first {pullRequests.length} of {allPullRequests.length} pull requests.
+          Showing first {pullRequests.length} of {allPullRequests.length}{" "}
+          {isGitlab ? "merge requests" : "pull requests"}.
         </p>
       )}
     </div>

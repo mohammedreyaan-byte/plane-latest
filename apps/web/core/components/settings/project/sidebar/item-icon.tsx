@@ -5,7 +5,7 @@
  */
 
 import type { LucideIcon } from "lucide-react";
-import { Download, GitBranch, Layers, LayoutTemplate, Target, Users, Zap } from "lucide-react";
+import { Download, GitBranch, Github, Layers, LayoutTemplate, Target, Users, Zap } from "lucide-react";
 // plane imports
 import type { ISvgIcons } from "@plane/propel/icons";
 import {
@@ -39,4 +39,5 @@ export const PROJECT_SETTINGS_ICONS: Record<TProjectSettingsTabs, LucideIcon | R
   automations: Zap,
   import: Download,
   initiatives: Target,
+  integrations: Github,
 };

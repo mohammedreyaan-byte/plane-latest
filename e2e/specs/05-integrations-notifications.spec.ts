@@ -136,7 +136,7 @@ test("22. Signed GitHub PR links to the referenced work item", async ({
 
   const workItems = new WorkItemPage(page, catalog);
   await workItems.open(issueId);
-  await expect(page.getByTestId("git-linked-reference").locator(`a[href="${prUrl}"]`)).toBeVisible();
+  await expect(page.locator(`a[href="${prUrl}"]`)).toBeVisible();
 });
 
 test("23. Slack posts a selected state change but not an unselected comment event", async ({

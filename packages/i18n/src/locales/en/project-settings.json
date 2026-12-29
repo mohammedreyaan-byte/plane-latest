@@ -186,6 +186,11 @@
       "heading": "Initiatives",
       "description": "Manage strategic initiatives, track linked modules and epics, and review the roadmap."
     },
+    "integrations": {
+      "label": "Integrations",
+      "heading": "Integrations",
+      "description": "Link one GitHub repository or GitLab project to this project. Pull requests linked to this project's work items show on each work item."
+    },
     "work_item_templates": {
       "label": "Work item templates",
       "heading": "Work item templates",

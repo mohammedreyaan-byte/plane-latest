@@ -343,6 +343,9 @@ def test_gitlab_connect_repository_list_and_project_link(
     assert deleted.status_code == 204
     assert GitlabProjectSync.objects.filter(project=project).count() == 0
 
+    for bad_id in (True, 0, -1, "abc", None):
+        assert api_client.post(sync_url, {"repository_id": bad_id}, format="json").status_code == 400
+
 
 @pytest.mark.django_db
 def test_disconnect_removes_workspace_links(api_client, create_user, project, monkeypatch):
@@ -576,12 +579,15 @@ def test_github_pull_requests_allow_workspace_admin_without_project_membership(
         ).status_code
         == 201
     )
+    issue = _create_issue(project, workspace, create_user)
     monkeypatch.setattr(
         "plane.app.views.integration._workspace_github_pull_requests",
         lambda integration, repository, page: [_pull_request(number=9)],
     )
     pr_url = f"/api/workspaces/test-workspace/projects/{project.id}/github-pull-requests/"
     assert api_client.get(pr_url).status_code == 200
+    issue_pr_url = f"/api/workspaces/test-workspace/projects/{project.id}/issues/{issue.id}/github-pull-requests/"
+    assert api_client.get(issue_pr_url).status_code == 200
     assert api_client.delete(f"{sync_url}{_github_sync_id(api_client, sync_url)}/").status_code == 204
 
 
@@ -707,3 +713,201 @@ def test_gitlab_host_rejects_unsafe_url(monkeypatch):
     )
     with pytest.raises(integration_view.ProviderError):
         integration_view._gitlab_base_url()
+
+
+def _gitlab_merge_request(iid=5, title="Fix login", match="", state="open"):
+    return {
+        "number": iid,
+        "title": title,
+        "state": state,
+        "draft": False,
+        "author": "gitlab-user",
+        "url": f"https://gitlab.com/group/project/-/merge_requests/{iid}",
+        "source_branch": "intg-1-fix",
+        "target_branch": "main",
+        "created_at": "2026-12-20T10:00:00.000Z",
+        "updated_at": "2026-12-20T11:00:00.000Z",
+        "merged_at": None,
+        "_match_text": match,
+    }
+
+
+@pytest.mark.django_db
+def test_gitlab_merge_requests_link_work_items_and_hide_private_fields(
+    api_client, workspace, create_user, project, member_user, outsider, monkeypatch
+):
+    api_client.force_authenticate(user=create_user)
+    integration_id = _connect_gitlab(api_client, monkeypatch).data["id"]
+    monkeypatch.setattr(
+        "plane.app.views.integration._get_gitlab_project",
+        lambda token, project_id: _gitlab_project(project_id=project_id),
+    )
+    sync_url = (
+        f"/api/workspaces/test-workspace/projects/{project.id}/workspace-integrations/"
+        f"{integration_id}/gitlab-project-sync/"
+    )
+    assert api_client.post(sync_url, {"repository_id": 202}, format="json").status_code == 201
+    issue = _create_issue(project, workspace, create_user)
+    other_issue = _create_issue(project, workspace, create_user, name="Other work")
+    mr_url = f"/api/workspaces/test-workspace/projects/{project.id}/gitlab-merge-requests/"
+    issue_mr_url = (
+        f"/api/workspaces/test-workspace/projects/{project.id}/issues/"
+        f"{issue.id}/gitlab-merge-requests/"
+    )
+    mrs = [
+        _gitlab_merge_request(
+            iid=7,
+            match=f"intg-{issue.sequence_id} fix login intg-{other_issue.sequence_id} secret description",
+        ),
+        _gitlab_merge_request(iid=8, title="Unrelated change", match="nothing linked"),
+    ]
+    monkeypatch.setattr(
+        "plane.app.views.integration._workspace_gitlab_merge_requests",
+        lambda integration, sync, page: [dict(item) for item in mrs],
+    )
+
+    response = api_client.get(mr_url)
+    assert response.status_code == 200
+    assert response.data["repository"]["full_name"] == "group/project"
+    assert len(response.data["pull_requests"]) == 2
+    linked_codes = [
+        item["identifier"] for item in response.data["pull_requests"][0]["linked_work_items"]
+    ]
+    assert linked_codes == [f"INTG-{issue.sequence_id}", f"INTG-{other_issue.sequence_id}"]
+    assert "_match_text" not in response.data["pull_requests"][0]
+    assert "secret description" not in str(response.data)
+    assert "gitlab-secret-token" not in str(response.data)
+
+    issue_response = api_client.get(issue_mr_url)
+    assert issue_response.status_code == 200
+    assert len(issue_response.data["pull_requests"]) == 1
+    assert issue_response.data["pull_requests"][0]["number"] == 7
+    assert issue_response.data["pull_requests"][0]["linked_work_items"][0]["identifier"] == (
+        f"INTG-{issue.sequence_id}"
+    )
+
+    assert api_client.get(f"{mr_url}?page=0").status_code == 400
+
+    api_client.force_authenticate(user=member_user)
+    assert api_client.get(mr_url).status_code == 403
+    # Detail endpoints carrying issue_id hide non-member work items with 404.
+    assert api_client.get(issue_mr_url).status_code == 404
+    api_client.force_authenticate(user=outsider)
+    assert api_client.get(mr_url).status_code == 403
+    assert api_client.get(issue_mr_url).status_code == 404
+
+
+@pytest.mark.django_db
+def test_gitlab_merge_requests_need_linked_project_and_valid_issue(
+    api_client, workspace, create_user, project, second_project, monkeypatch
+):
+    api_client.force_authenticate(user=create_user)
+    mr_url = f"/api/workspaces/test-workspace/projects/{project.id}/gitlab-merge-requests/"
+    assert api_client.get(mr_url).status_code == 404
+    issue = _create_issue(second_project, workspace, create_user)
+    issue_url = (
+        f"/api/workspaces/test-workspace/projects/{project.id}/issues/"
+        f"{issue.id}/gitlab-merge-requests/"
+    )
+    assert api_client.get(issue_url).status_code == 404
+
+
+def test_gitlab_merge_request_normalization_validates_fields(monkeypatch):
+    from plane.app.views import integration as integration_view
+
+    monkeypatch.setattr(integration_view, "_gitlab_base_url", lambda: "https://gitlab.example.com")
+    raw = {
+        "iid": 12,
+        "title": "Fix\x00 login",
+        "description": "Closes HRMS-4",
+        "state": "opened",
+        "draft": False,
+        "author": {"username": "gitlab-user"},
+        "source_branch": "hrms-4-login",
+        "target_branch": "main",
+        "web_url": "https://gitlab.example.com/group/project/-/merge_requests/12",
+        "created_at": "2026-12-20T10:00:00.000Z",
+        "updated_at": "2026-12-20T11:00:00.000+00:00",
+        "merged_at": "2026-12-20T12:00:00.000Z",
+    }
+    normalized = integration_view._normalize_gitlab_merge_request(raw)
+    assert normalized["number"] == 12
+    assert normalized["title"] == "Fix login"
+    assert normalized["state"] == "merged"
+    assert normalized["author"] == "gitlab-user"
+    assert normalized["source_branch"] == "hrms-4-login"
+    assert normalized["updated_at"] == "2026-12-20T11:00:00.000+00:00"
+    assert "hrms-4" in normalized["_match_text"]
+
+    draft = integration_view._normalize_gitlab_merge_request(
+        dict(raw, merged_at=None, draft=True, state="opened")
+    )
+    assert draft["state"] == "open"
+    assert draft["draft"] is True
+
+    for bad_url in (
+        "http://gitlab.example.com/group/project/-/merge_requests/12",
+        "https://evil.example/group/project/-/merge_requests/12",
+        "https://gitlab.example.com.evil.example/group/project/-/merge_requests/12",
+        "javascript:alert(1)",
+        "https://user:pass@gitlab.example.com/group/project/-/merge_requests/12",
+        "https://gitlab.example.com/group/project/-/merge_requests/12?next=https://evil.example",
+    ):
+        with pytest.raises(integration_view.ProviderError):
+            integration_view._normalize_gitlab_merge_request(dict(raw, web_url=bad_url))
+
+    for bad_iid in (0, -1, True, "12", None):
+        with pytest.raises(integration_view.ProviderError):
+            integration_view._normalize_gitlab_merge_request(dict(raw, iid=bad_iid))
+    with pytest.raises(integration_view.ProviderError):
+        integration_view._normalize_gitlab_merge_request(dict(raw, title="  "))
+
+
+def test_gitlab_merge_request_listing_uses_fixed_endpoint(monkeypatch):
+    from plane.app.views import integration as integration_view
+
+    class FakeResponse:
+        status_code = 200
+
+        def json(self):
+            return [
+                {
+                    "iid": 3,
+                    "title": "Add merge request view",
+                    "description": "",
+                    "state": "opened",
+                    "draft": False,
+                    "author": {"username": "gitlab-user"},
+                    "source_branch": "feature-mr",
+                    "target_branch": "main",
+                    "web_url": "https://gitlab.example.com/group/project/-/merge_requests/3",
+                    "created_at": "2026-12-20T10:00:00.000Z",
+                    "updated_at": "2026-12-20T11:00:00.000Z",
+                    "merged_at": None,
+                }
+            ]
+
+    captured = {}
+
+    def fake_get(url, **kwargs):
+        captured["url"] = url
+        captured.update(kwargs)
+        return FakeResponse()
+
+    monkeypatch.setattr(integration_view, "_gitlab_base_url", lambda: "https://gitlab.example.com")
+    monkeypatch.setattr(integration_view.requests, "get", fake_get)
+    items = integration_view._list_gitlab_merge_requests("secret-token", 202, 2)
+    assert captured["url"] == "https://gitlab.example.com/api/v4/projects/202/merge_requests"
+    assert captured["headers"]["PRIVATE-TOKEN"] == "secret-token"
+    assert captured["params"]["state"] == "all"
+    assert captured["params"]["scope"] == "all"
+    assert captured["params"]["per_page"] == integration_view.PR_PAGE_SIZE
+    assert captured["params"]["page"] == 2
+    assert captured["timeout"] == (10, 30)
+    assert len(items) == 1
+    assert items[0]["number"] == 3
+    assert "secret-token" not in str(items)
+
+    for bad_project_id in (0, -1, True, "202", None):
+        with pytest.raises(integration_view.ProviderError):
+            integration_view._list_gitlab_merge_requests("secret-token", bad_project_id, 1)
